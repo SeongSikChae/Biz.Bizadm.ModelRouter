@@ -3,6 +3,7 @@ using Biz.Bizadm.KMS.Cipher;
 using Biz.Bizadm.KMS.Credentials.Cipher;
 using Biz.Bizadm.ModelRouter.Server.Middleware;
 using Biz.Bizadm.ModelRouter.Server.Models.Provider;
+using Biz.Bizadm.ModelRouter.Server.Telemetry;
 using CommandLine;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Serilog;
@@ -263,6 +264,7 @@ namespace Biz.Bizadm.ModelRouter.Server
             });
             services.AddSingleton<ProviderClientRegistry>();
             services.AddSingleton<ModelRouteResolver>();
+            services.AddUsageTelemetry(configuration);
 
             // 테스트 프로세스에서는 진입 어셈블리가 testhost이므로 컨트롤러 어셈블리를 명시한다.
             services.AddControllers().AddApplicationPart(typeof(Program).Assembly);
@@ -275,6 +277,9 @@ namespace Biz.Bizadm.ModelRouter.Server
         {
             // 라우트 표를 기동 시점에 만들어 ReasoningByModel 키 경고를 바로 남긴다.
             app.Services.GetRequiredService<ModelRouteResolver>();
+
+            // 전송 실패 이벤트를 기동 때부터 받도록 미리 만든다. 전송 설정이 없어도 만든다.
+            app.Services.GetRequiredService<OtlpExportFailureLogger>();
 
             if (app.Environment.IsDevelopment())
             {

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Biz.Bizadm.ModelRouter.Server.Models.Conversion;
 using Biz.Bizadm.ModelRouter.Server.Models.Provider;
+using Biz.Bizadm.ModelRouter.Server.Telemetry;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,11 +15,16 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
     {
         private readonly ModelRouteResolver _resolver;
         private readonly ProviderClientRegistry _registry;
+        private readonly UsageCaptureFactory _usageFactory;
 
-        public MessagesController(ModelRouteResolver resolver, ProviderClientRegistry registry)
+        public MessagesController(
+            ModelRouteResolver resolver,
+            ProviderClientRegistry registry,
+            UsageCaptureFactory usageFactory)
         {
             _resolver = resolver;
             _registry = registry;
+            _usageFactory = usageFactory;
         }
 
         [AllowAnonymous]
@@ -39,6 +45,12 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 return;
             }
 
+            // 사용자는 변환 전 Anthropic 본문에서 읽는다.
+            UsageCapture? usage = _usageFactory.Create(
+                HttpContext,
+                route,
+                RequestBody.TryGetUser(root!, ApiProtocol.Anthropic));
+
             if (route.Api == ApiProtocol.Anthropic)
             {
                 using HttpResponseMessage passThrough = await _registry.GetAnthropic(route).ForwardMessagesAsync(
@@ -47,7 +59,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                     Request.Headers["anthropic-version"],
                     Request.Headers["anthropic-beta"],
                     route.UpstreamModel,
-                    cancellationToken);
+                    cancellationToken,
+                    usage);
                 await UpstreamResponseWriter.CopyAsync(HttpContext, passThrough, cancellationToken, anthropicPassThrough: true);
                 return;
             }
@@ -68,7 +81,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 "application/json",
                 cancellationToken,
                 HttpContext.TraceIdentifier,
-                route.UpstreamModel);
+                route.UpstreamModel,
+                usage);
 
             await ConvertedResponseWriter.WriteAnthropicFromOpenAiAsync(HttpContext, upstream, model, cancellationToken);
         }

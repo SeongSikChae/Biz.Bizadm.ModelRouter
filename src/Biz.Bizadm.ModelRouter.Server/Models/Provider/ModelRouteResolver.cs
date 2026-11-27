@@ -7,7 +7,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider
         Configuration.ProviderConfiguration Provider,
         ApiProtocol Api,
         string Name,
-        string UpstreamModel);
+        string UpstreamModel,
+        Configuration.PricingConfiguration? Pricing = null);
 
     /// <summary>
     /// 요청 model(클라이언트용 Name)을 공급자·프로토콜·upstream 모델로 해석한다. 미등록이면 null.
@@ -28,7 +29,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider
                         provider,
                         provider.ResolveApi(model),
                         model.Name,
-                        model.ResolveUpstreamModel());
+                        model.ResolveUpstreamModel(),
+                        model.Pricing);
                     routes.Add(route);
                     _byModel[model.Name] = route;
                 }

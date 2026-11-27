@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Biz.Bizadm.ModelRouter.Server.Models.Provider.OpenAi;
+using Biz.Bizadm.ModelRouter.Server.Telemetry;
 
 namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
 {
@@ -76,14 +77,20 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
             string? contentType,
             CancellationToken cancellationToken,
             string? requestId = null,
-            string? upstreamModel = null)
+            string? upstreamModel = null,
+            UsageCapture? usage = null)
         {
             using MemoryStream bufferedBody = new MemoryStream();
             await requestBody.CopyToAsync(bufferedBody, cancellationToken);
             byte[] original = bufferedBody.ToArray();
 
             if (!TryParseObject(original, out JsonObject? root) || root is null)
-                return await PostRawAsync(_chatCompletionsUri, original, contentType, cancellationToken);
+            {
+                return ObserveUsage(
+                    await PostRawAsync(_chatCompletionsUri, original, contentType, cancellationToken),
+                    usage,
+                    UpstreamFormat.OpenAiChat);
+            }
 
             ToolCallIdMapper mapper = new ToolCallIdMapper();
             bool idsRewritten = mapper.RewriteChatCompletionsRequest(root);
@@ -107,10 +114,10 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                 if (effort is not null)
                 {
                     byte[] payload = ApplyChatReasoningEffort(root, effort, baseline);
-                    return await PostChatAndRewriteAsync(payload, contentType, mapper, cancellationToken);
+                    return await PostChatAndRewriteAsync(payload, contentType, mapper, cancellationToken, usage);
                 }
 
-                return await PostChatAndRewriteAsync(baseline, contentType, mapper, cancellationToken);
+                return await PostChatAndRewriteAsync(baseline, contentType, mapper, cancellationToken, usage);
             }
 
             // tools 있음
@@ -139,11 +146,12 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                         contentType,
                         mapper,
                         cancellationToken,
-                        requestId);
+                        requestId,
+                        usage);
                 }
 
                 byte[] nonePayload = ApplyChatReasoningEffort(root, "none", baseline);
-                return await PostChatAndRewriteAsync(nonePayload, contentType, mapper, cancellationToken);
+                return await PostChatAndRewriteAsync(nonePayload, contentType, mapper, cancellationToken, usage);
             }
 
             if (mode == ChatToolsMode.BridgeToResponses)
@@ -160,7 +168,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                     contentType,
                     mapper,
                     cancellationToken,
-                    requestId);
+                    requestId,
+                    usage);
             }
 
             // PassThrough
@@ -168,24 +177,30 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
             if (passThroughEffort is not null)
             {
                 byte[] payload = ApplyChatReasoningEffort(root, passThroughEffort, baseline);
-                return await PostChatAndRewriteAsync(payload, contentType, mapper, cancellationToken);
+                return await PostChatAndRewriteAsync(payload, contentType, mapper, cancellationToken, usage);
             }
 
-            return await PostChatAndRewriteAsync(baseline, contentType, mapper, cancellationToken);
+            return await PostChatAndRewriteAsync(baseline, contentType, mapper, cancellationToken, usage);
         }
 
         public async Task<HttpResponseMessage> ForwardResponsesAsync(
             Stream requestBody,
             string? contentType,
             CancellationToken cancellationToken,
-            string? upstreamModel = null)
+            string? upstreamModel = null,
+            UsageCapture? usage = null)
         {
             using MemoryStream bufferedBody = new MemoryStream();
             await requestBody.CopyToAsync(bufferedBody, cancellationToken);
             byte[] original = bufferedBody.ToArray();
 
             if (!TryParseObject(original, out JsonObject? root) || root is null)
-                return await PostRawAsync(_responsesUri, original, contentType, cancellationToken);
+            {
+                return ObserveUsage(
+                    await PostRawAsync(_responsesUri, original, contentType, cancellationToken),
+                    usage,
+                    UpstreamFormat.OpenAiResponses);
+            }
 
             ToolCallIdMapper mapper = new ToolCallIdMapper();
             bool idsRewritten = mapper.RewriteResponsesRequest(root);
@@ -209,11 +224,14 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                 payload = ApplyResponsesReasoningEffort(root, effort, baseline);
             }
 
-            HttpResponseMessage response = await PostRawAsync(
-                _responsesUri,
-                payload,
-                contentType,
-                cancellationToken);
+            HttpResponseMessage response = ObserveUsage(
+                await PostRawAsync(
+                    _responsesUri,
+                    payload,
+                    contentType,
+                    cancellationToken),
+                usage,
+                UpstreamFormat.OpenAiResponses);
 
             await ToolCallIdResponseRewriter.RewriteHttpContentAsync(
                 response,
@@ -230,7 +248,8 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
             string? contentType,
             ToolCallIdMapper mapper,
             CancellationToken cancellationToken,
-            string? requestId)
+            string? requestId,
+            UsageCapture? usage)
         {
             string? modelHint = chatRoot["model"]?.GetValue<string>();
             bool stream = chatRoot["stream"] is JsonValue streamValue
@@ -250,11 +269,14 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                 stream,
                 responsesPayload.Length);
 
-            HttpResponseMessage upstream = await PostRawAsync(
-                _responsesUri,
-                responsesPayload,
-                contentType,
-                cancellationToken);
+            HttpResponseMessage upstream = ObserveUsage(
+                await PostRawAsync(
+                    _responsesUri,
+                    responsesPayload,
+                    contentType,
+                    cancellationToken),
+                usage,
+                UpstreamFormat.OpenAiResponses);
 
             if (!upstream.IsSuccessStatusCode)
                 return upstream;
@@ -380,13 +402,18 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
             byte[] payload,
             string? contentType,
             ToolCallIdMapper mapper,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            UsageCapture? usage)
         {
-            HttpResponseMessage response = await PostRawAsync(
-                _chatCompletionsUri,
-                payload,
-                contentType,
-                cancellationToken);
+            // 도구 호출 식별자를 다시 쓰기 전의 upstream 바이트를 읽도록 먼저 감싼다.
+            HttpResponseMessage response = ObserveUsage(
+                await PostRawAsync(
+                    _chatCompletionsUri,
+                    payload,
+                    contentType,
+                    cancellationToken),
+                usage,
+                UpstreamFormat.OpenAiChat);
 
             await ToolCallIdResponseRewriter.RewriteHttpContentAsync(
                 response,
@@ -396,6 +423,12 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
 
             return response;
         }
+
+        private static HttpResponseMessage ObserveUsage(
+            HttpResponseMessage response,
+            UsageCapture? usage,
+            UpstreamFormat format)
+            => usage?.Observe(response, format) ?? response;
 
         private static byte[] SerializeJsonObject(JsonObject root)
             => Encoding.UTF8.GetBytes(root.ToJsonString());

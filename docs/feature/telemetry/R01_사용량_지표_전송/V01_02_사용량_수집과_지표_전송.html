@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>V01_02 사용량 수집과 지표 전송</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; color: #1f2933; line-height: 1.6; }
+  h1 { font-size: 22px; margin-bottom: 12px; }
+  h2 { font-size: 16px; margin-top: 32px; border-bottom: 1px solid #d9dee4; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #d9dee4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3f5f7; white-space: nowrap; }
+  .pass { color: #0b7a3b; font-weight: 600; white-space: nowrap; }
+  .fail { color: #b42318; font-weight: 600; white-space: nowrap; }
+  .skip { color: #8a6100; font-weight: 600; white-space: nowrap; }
+  .summary { border: 1px solid #d9dee4; border-left: 6px solid #0b7a3b; background: #f7faf8; padding: 12px 16px; margin: 12px 0 20px; }
+  .summary.bad { border-left-color: #b42318; background: #fdf6f5; }
+  .summary.warn { border-left-color: #8a6100; background: #fdfaf2; }
+  .summary p { margin: 4px 0; }
+  .counts span { display: inline-block; margin-right: 16px; }
+  .meta { width: auto; font-size: 13px; color: #52606d; }
+  .meta th, .meta td { border: none; padding: 2px 12px 2px 0; background: none; }
+  details { border: 1px solid #d9dee4; border-radius: 4px; margin: 8px 0; padding: 0 12px; }
+  details[open] { padding-bottom: 8px; }
+  summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
+  summary b { margin-right: 8px; }
+  details p, details li { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>V01_02 사용량 수집과 지표 전송</h1>
+
+<div class="summary">
+  <p><strong>수용 기준 26개가 모두 통과했다. 실제 ClaudeTokenUsage 서버로 보내는 확인(R01-A15)도 이번 차수 후반에 통과했다. 미달과 미확인은 없다.</strong></p>
+  <p class="counts"><span class="pass">통과 26</span><span class="fail">미달 0</span><span class="skip">미확인 0</span></p>
+  <p>정해야 할 것: 없음</p>
+</div>
+
+<table class="meta">
+  <tr><th>태스크</th><td>T01_02</td></tr>
+  <tr><th>확인한 날짜</th><td>2026-11-27</td></tr>
+  <tr><th>확인한 커밋</th><td>0d49f53 + 작업 트리</td></tr>
+  <tr><th>차수</th><td>3</td></tr>
+</table>
+
+<p style="font-size:14px">근거 칸의 "실행"은 이번 차수에 실제로 돌린 명령의 결과, "코드 읽기"는 테스트 코드를 표와 대조해 읽은 것이다. 판정은 실행 결과로 하고, 코드 읽기는 테스트가 표의 순서·기대 결과대로 판정하는지 보는 보조 확인이다.</p>
+
+<h2>판정</h2>
+<table>
+  <tr><th>ID</th><th>기준</th><th>결과</th><th>근거</th></tr>
+  <tr><td>R01-A15</td><td>ModelRouter가 보낸 요청을 받은 ClaudeTokenUsage 서버의 조회 API가 토큰 합계와 비용 합계를 돌려준다</td><td class="pass">통과</td><td>실행: 사용자가 띄운 실제 서버(포트 5080, `/health` Healthy)에 `CLAUDE_TOKEN_USAGE_URL`을 주고 `UsageTelemetryLiveTests`를 돌려 1건 통과. 진단용 직접 호출(판정 아님)로 본 조회 결과는 `totals.tokens` 10000, `totals.costUsd` 0.05565, 종류별 `input` 1000·`output` 2000·`cacheRead` 3000·`cacheCreation` 4000. 코드 읽기: 테스트가 표의 순서·기대 결과를 그대로 단언한다.</td></tr>
+  <tr><td>R01-A1</td><td>입력 경로·응답 처리 방식 조합 7개 × 스트림 여부에서 받은 토큰 지표가 upstream 사용량과 같다</td><td class="pass">통과</td><td>실행: 14개 행 모두 `input` 100, `output` 20, `cacheRead` 30, `cacheCreation` 0 네 점이 왔다(전체 실행 통과). 코드 읽기: 조합 ①~⑦과 스트림 여부가 표와 같다.</td></tr>
+  <tr><td>R01-A2</td><td>사용량이 없는 응답(오류 포함, 사용량 객체가 오지 않은 Anthropic 스트림 포함)은 지표가 도착하지 않는다</td><td class="pass">통과</td><td>실행: 400 오류, 사용량 없는 200, 사용량 조각 없는 chat 스트림, 사용량 객체가 없는 Anthropic 스트림(`message_start`·`message_delta`에 `usage` 없음, `message_stop`으로 끝남) 4행 모두 그 사용자의 포인트가 0개였다. 코드 읽기: 넷째 행이 표대로 `/v1/messages` → `claude-sonnet-5-5` 스트림이고, 상태 200과 포인트 0개를 단언한다.</td></tr>
+  <tr><td>R01-A3</td><td>요청이 끝난 뒤 내보내기 주기 안에 지표가 도착한다</td><td class="pass">통과</td><td>실행: 전체 실행 통과, 단독 재실행에서 주기 2초일 때 응답을 다 읽은 뒤 도착까지 2.081초(2.5초 이하).</td></tr>
+  <tr><td>R01-A4</td><td>형식별 네 종류 대응이 C01-E2와 같다</td><td class="pass">통과</td><td>실행: 2행 통과. 코드 읽기: Anthropic `input` 10·`output` 5·`cacheRead` 7·`cacheCreation` 9, chat `input` 30·`output` 4·`cacheRead` 20·`cacheCreation` 0을 단언한다.</td></tr>
+  <tr><td>R01-A5</td><td>본문의 사용자 값이 `user.id`다</td><td class="pass">통과</td><td>실행: 2행 통과. 코드 읽기: `user`(`alice-a5`)와 `metadata.user_id`(`bob-a5`)로 보내 토큰 포인트 4개와 모든 포인트의 `user.id`를 단언한다. 이번 차수에 컨트롤러가 켜졌을 때만 사용자 값을 읽도록 바뀐 뒤에도 같은 결과다.</td></tr>
+  <tr><td>R01-A6</td><td>사용자 값이 없으면 원격 IP가 `user.id`다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: `TestServer.SendAsync`로 `10.1.2.3`을 넣은 요청의 포인트 4개 모두 `user.id`가 `10.1.2.3`임을 단언한다.</td></tr>
+  <tr><td>R01-A7</td><td>`model`이 설정의 `Name`이다</td><td class="pass">통과</td><td>실행: 2행 통과. 코드 읽기: `gpt-chat-high`는 `gpt-chat`, `foundry-claude`는 `foundry-claude`를 단언한다.</td></tr>
+  <tr><td>R01-A8</td><td>다섯 단가 종류의 비용이 합과 같다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 비용 포인트 1개, 값 0.05565(오차 1e-12).</td></tr>
+  <tr><td>R01-A9</td><td>단가 없는 모델은 토큰만 온다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 토큰 포인트 4개, 비용 포인트 0개를 단언한다.</td></tr>
+  <tr><td>R01-A10</td><td>일부 단가만 있으면 그것만으로 계산한다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 비용 0.005(오차 1e-12).</td></tr>
+  <tr><td>R01-A11</td><td>전송 주소가 없으면 연결을 만들지 않는다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 응답 200이고 `GetService&lt;MeterProvider&gt;()`가 null이다.</td></tr>
+  <tr><td>R01-A12</td><td>전송 실패가 로그에 남는다(오류 상태는 바로, 무응답은 제한 시간 뒤)</td><td class="pass">통과</td><td>실행(3차): 표의 필터 실행에서 두 행 모두 통과. 오류 모드 통과, 무응답 모드는 마지막 실패 기록 0개 단언 시각 8.81초(9초 이하), 실패 기록 확인 시각 10.8초에 기록 1개(15초 안). 2차 값: 9초까지 기록 없음, 10.1초에 기록 1개.</td></tr>
+  <tr><td>R01-A13</td><td>수신 서버가 무응답이어도 켠 서버와 끈 서버의 상태 코드·본문이 같다</td><td class="pass">통과</td><td>실행: 14개 행 모두 통과. 코드 읽기: 상태 200, `id`·`created`를 뺀 본문 같음, 본문이 비어 있지 않음을 단언한다.</td></tr>
+  <tr><td>R01-A14</td><td>수신 서버가 5초 늦어도 클라이언트 응답이 늦어지지 않는다</td><td class="pass">통과</td><td>실행: 전체 실행 통과, 단독 재실행에서 20개 응답 모두 0.005초 이하(1초 미만).</td></tr>
+  <tr><td>R01-A16</td><td>주기 전에 정상 종료해도 지표가 도착한다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 주기 60초에서 종료 전에는 0개, `StopAsync`·`DisposeAsync` 뒤 토큰 포인트 4개.</td></tr>
+  <tr><td>R01-A20</td><td>끝 표시 전에 끊긴 스트림은 지표가 오지 않는다</td><td class="pass">통과</td><td>실행: 3행 통과. 코드 읽기: 3행 모두 포인트 0개를 단언한다.</td></tr>
+  <tr><td>R01-A21</td><td>`include_usage` 없는 스트림도 upstream 사용량이 있으면 온다</td><td class="pass">통과</td><td>실행: 2행 통과. 코드 읽기: `include_usage` 없이 보내 `input` 100·`output` 20·`cacheRead` 30·`cacheCreation` 0 네 점을 단언한다.</td></tr>
+  <tr><td>R01-A22</td><td>토큰 수 세기 요청은 지표가 오지 않는다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 응답 200, 받은 포인트 전체가 0개.</td></tr>
+  <tr><td>R01-A25</td><td>수신 서버가 무응답이어도 응답 헤더 이름 목록과 값이 같다</td><td class="pass">통과</td><td>실행: 14개 행 모두 통과. 코드 읽기: 이름 목록이 같고 `X-Request-Id`·`Date`를 뺀 값이 같음을 단언한다. `Retry-After` 존재 보조 단언은 조합 ②·⑦(Responses 우회, 응답을 새로 만들어 upstream 헤더를 옮기지 않음)에서만 빠진다.</td></tr>
+  <tr><td>R01-A26</td><td>무응답 수신 서버에서 종료 지연이 10초 이하다</td><td class="pass">통과</td><td>실행: 전체 실행 통과, 단독 재실행에서 켠 서버 종료 5.002초, 끈 서버 0.000초, 차이 5.002초.</td></tr>
+  <tr><td>R01-A27</td><td>5분·1시간 캐시 생성 단가를 따로 적용한다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 비용 0.02175, 토큰 `cacheCreation` 4000.</td></tr>
+  <tr><td>R01-A28</td><td>보관 시간별 항목이 없으면 5분 단가를 쓴다</td><td class="pass">통과</td><td>실행: 통과. 코드 읽기: 비용 0.015.</td></tr>
+  <tr><td>R01-A29</td><td>오류 이벤트로 끝난 스트림은 지표가 오지 않는다</td><td class="pass">통과</td><td>실행: 3행 통과. 코드 읽기: Anthropic `error`, responses `response.failed`, 우회 `response.failed` 3행 모두 포인트 0개를 단언한다.</td></tr>
+  <tr><td>R01-A30</td><td>사용량이 든 미완료 응답은 오류로 돌려줘도 지표가 온다</td><td class="pass">통과</td><td>실행: 3행 통과. 코드 읽기: 3행 모두 토큰 포인트 4개, ①은 클라이언트 응답 502, ②는 `error` 객체 뒤에 `[DONE]`만 옴을 단언한다.</td></tr>
+  <tr><td>R01-A31</td><td>본문 `status`가 `failed`인 스트림 아닌 응답은 지표가 오지 않는다</td><td class="pass">통과</td><td>실행: 2행 통과. 코드 읽기: 2행 모두 포인트 0개를 단언한다.</td></tr>
+</table>
+
+<h2>정해야 할 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>자세히</h2>
+<details>
+  <summary><b>R01-A15</b> 실제 ClaudeTokenUsage 서버 (통과)</summary>
+  <p>실행: 사용자가 직접 띄운 ClaudeTokenUsage 서버(포트 5080)의 `GET /health`가 200 `Healthy`를 돌려줬다. 환경 변수 `CLAUDE_TOKEN_USAGE_URL=http://127.0.0.1:5080/`로 `dotnet test --filter FullyQualifiedName~UsageTelemetryLiveTests`를 돌려 `ClaudeTokenUsage_StoresAndReturnsTotals`가 통과했다(1건 통과, 547ms). 앞서 이 에이전트가 지난 차수의 서버 폴더로 서버를 띄우려 했을 때는 자격 증명 항목이 없어 뜨지 않았고(KEK 오류), 이후 사용자가 새 설정으로 서버를 직접 띄웠다.</p>
+  <p>진단용 직접 호출(판정 아님): 시험 뒤 `GET /api/usage/meta`에 사용자 `live-a15-20261127075025`, 모델 `claude-sonnet-5-5`, 토큰 종류 네 개가 보였다. `GET /api/usage/series?unit=minute&amp;groupBy=tokenType&amp;user=live-a15-20261127075025&amp;model=claude-sonnet-5-5`는 `totals`가 토큰 10000, 비용 0.05565이고, 구간 하나(16:50)의 종류별 값이 `input` 1000, `output` 2000, `cacheRead` 3000, `cacheCreation` 4000이었다. 표의 기대 결과와 같다.</p>
+  <p>코드 읽기: 테스트는 표의 순서(`Telemetry.Endpoint`를 그 주소로 둔 서버, `claude-sonnet-5-5` 요청 하나, 사용자 `live-a15-&lt;시각&gt;`, `ForceFlush`, 조회)와 기대 결과(`totals.tokens` 10000, `totals.costUsd` 0.05565 오차 1e-9, 구간 합 1000/2000/3000/4000)를 그대로 단언한다.</p>
+</details>
+<details>
+  <summary><b>R01-A2</b> 사용량 객체가 오지 않은 Anthropic 스트림(이번 차수에 바뀐 곳)</summary>
+  <p>코드 읽기: `RequestUsage.MergeAnthropicStream`은 넘어온 값이 객체가 아니면 받은 값을 그대로(합친 값이 없으면 null) 돌려주고, `UsageObservingContent`의 `Finish`는 사용량이 null이면 기록하지 않고 끝 표시만 확정한다. 그래서 `message_start`·`message_delta`에 사용량 객체가 한 번도 오지 않은 Anthropic 스트림은 `message_stop`으로 끝나도 기록하지 않는다. 확인 테스트: `UsageTelemetryTests#NoUsage_DoesNotArrive` 넷째 행(실행 통과, 표의 순서·기대 결과대로), `RequestUsageTests#MergeAnthropicStream_NoUsageObjectStaysNull`, `Observe_EndDetection`의 "anthropic stream start without usage"·"anthropic stream start usage null"·"anthropic stream no usage"·"chat stream no usage" 행(모두 실행 통과, 읽는 방식 네 가지 `ByteArray`·`CopyTo`·`Chunked`·`OneByte`로 기록 0번 확인).</p>
+</details>
+<details>
+  <summary><b>RequestUsageTests</b> 단계 2·3의 단위 테스트 (판정 표 밖의 확인)</summary>
+  <p>실행: `Read_Anthropic` 3행, `Read_OpenAi` 4행, `MergeAnthropicStream_LaterValueWins`, `MergeAnthropicStream_NullValueKeepsEarlier`(이번 차수에 더해진 null 값 합치기), `MergeAnthropicStream_NoUsageObjectStaysNull`, `Observe_EndDetection`, `Observe_RecordsUsageValues` 모두 전체 실행에서 통과했다. 코드 읽기: 태스크 단계 9에 적힌 값(`Read_Anthropic` ①~③, `Read_OpenAi` 4행, 합치기 값 `Input` 10·`Output` 7·`CacheCreation5m` 40·`CacheCreation1h` 60, null 규칙 `Input` 10·`Output` 7·`CacheRead` 3·`CacheCreation5m` 5·`CacheCreation1h` 0)과 대조해 같았다.</p>
+</details>
+<details>
+  <summary><b>R01-A3, A12, A14, A26</b> 시간을 재는 테스트</summary>
+  <p>실행: 네 테스트를 전체 실행 1회에 이어 따로 한 번 더 돌려 모두 통과했다. 따로 돌린 값은 A3 2.081초(2.5초 이하), A12 무응답 모드 10.1초에 기록 1개(9초까지 없고 15초 안에 생김), A14 20개 응답 최대 0.005초, A26 켠 서버 5.002초·끈 서버 0.000초·차이 5.002초(10초 이하). 기대 결과의 여유를 넘은 값이 없어 재시도 판정은 필요하지 않았다. 코드 읽기: 네 테스트가 표의 전제(주기, 수신 서버 모드)와 순서를 따른다.</p>
+</details>
+<details>
+  <summary><b>R01-A1, A21</b> 조합 7 × 스트림 여부</summary>
+  <p>`Usage_ArrivesForEveryPathAndStreamMode`(14행)와 `StreamWithoutIncludeUsage_ArrivesWhenUpstreamHasUsage`(2행). 테스트 코드를 읽어 표와 대조했다. 조합 번호가 표의 ①~⑦과 같은 경로·모델·tools 여부이고, chat 스트림만 `include_usage`를 켠다. 단언은 네 종류 한 점씩과 값, 모든 포인트의 `model`이다.</p>
+</details>
+<details>
+  <summary><b>R01-A2, A20, A22, A29, A31</b> 지표가 오지 않아야 하는 경우</summary>
+  <p>모두 `ForceFlush` 뒤 그 사용자의 포인트가 0개인지 본다(A22는 받은 포인트 전체). 같은 방식으로 `ForceFlush`가 포인트를 가져오는 것이 양성 테스트(A1 등)에서 확인되므로 판정이 헛돌지 않는다. 단위 테스트 `Observe_EndDetection`이 형식 × 경우(끝 표시, 끝 표시 없음, 오류 이벤트, 끝 표시 전 dispose, 사용량 없음, 스트림 아닌 응답의 `status`)를 1바이트 단위 읽기까지 포함해 한 번 더 확인한다. 한계: 그 테스트의 "끝 표시 전 dispose"는 읽기 스트림을 dispose하며, 태스크 단계 3이 말한 콘텐츠 dispose는 따로 보지 않는다(둘 다 `Close()`를 부르므로 결과 판정에는 영향이 없다고 1차에 코드로 확인).</p>
+</details>
+<details>
+  <summary><b>R01-A13, A25</b> 클라이언트 응답이 같다</summary>
+  <p>`ClientResponse_SameWithHangingReceiver`, `ClientHeaders_SameWithHangingReceiver`(각 14행). 테스트 코드는 표의 순서(켠 서버에 요청 하나로 전송을 걸고 1.5초 기다림, `RequestCount` 1 이상 확인, 같은 요청을 두 서버에 보냄)를 따른다. 본문은 `id`·`created`를 모든 깊이에서 지워 비교하고 비어 있지 않은지도 본다. 헤더는 이름 목록 일치 뒤 `X-Request-Id`·`Date`를 뺀 값을 비교하고, 조합 ②·⑦을 뺀 행에서는 `Retry-After`가 있는지도 본다. 표의 기대 결과는 `Retry-After` 존재를 요구하지 않으므로 이 보조 단언이 빠진 두 조합도 표의 기대는 만족한다.</p>
+</details>
+<details>
+  <summary><b>R01-A5~A10, A27, A28, A16</b> 값과 종료</summary>
+  <p>각 테스트 코드를 읽어 표의 단가·upstream 사용량·기대값과 대조했다(단가: `claude-sonnet-5-5` 3/15/0.3/3.75/6, `foundry-claude`는 출력 10만, `gpt-chat`은 없음). A16은 종료 전 포인트 0개를 먼저 확인한 뒤 `StopAsync`·`DisposeAsync` 뒤 4개를 확인한다. 어긋난 곳은 없다.</p>
+</details>
+<details>
+  <summary><b>코드 읽기</b> 계약·결정과 어긋나는지</summary>
+  <ul>
+    <li>`RequestUsage.MergeAnthropicStream`은 값이 null인 항목을 덮어쓰지 않고 앞의 값을 둔다. 이 규칙은 이번 차수에 승인된 `C01-E2` 불변 조건(셋째 줄)과 `D01_06`이 정한 것과 같고, 이것만 보는 테스트(`MergeAnthropicStream_NullValueKeepsEarlier`)가 생겼다. 어긋남 없음.</li>
+    <li>`UsageCaptureFactory.Enabled`(`Telemetry.Endpoint`가 비어 있지 않음)를 `ChatCompletionsController`·`ResponsesController`가 보고 켜져 있을 때만 본문을 다시 파싱해 `RequestBody.TryGetUser`로 사용자 값을 읽는다. `MessagesController.Messages`는 모델을 읽으려고 파싱한 본문(`root`)에서 읽는다. `D01_07`·태스크 단계 6과 같다. 전송이 꺼진 서버에서 다시 파싱하지 않는 것은 코드로만 확인했고, 이를 직접 보는 테스트는 없다(태스크의 검증 방법에 수용 기준이 없음).</li>
+    <li>`UsageObservingContent`는 헤더를 그대로 옮기고 본문 읽기는 `CreateContentReadStreamAsync`와 `SerializeToStreamAsync` 둘 다 감싼 스트림을 쓴다(단계 3과 같음). `UsageCapture.Observe`는 upstream 2xx일 때만 감싼다(단계 5와 같음).</li>
+    <li>패키지·proto: 서버 csproj에 `OpenTelemetry.Extensions.Hosting` 1.21.0, `OpenTelemetry.Exporter.OpenTelemetryProtocol` 1.21.0, 테스트 csproj에 `Google.Protobuf` 3.36.2, `Grpc.Tools` 2.85.0(`PrivateAssets="all"`)과 `Protobuf` 항목이 있다(1차에 확인, 2차에서 다시 비교하지 않음). 패키지 취약점은 이번에도 다시 조회하지 않았다(태스크 작성 때 확인한 것으로 둠).</li>
+  </ul>
+</details>
+<details>
+  <summary><b>태스크 단계 확인</b> 빌드, 전체 테스트</summary>
+  <ul>
+    <li>실행: `dotnet build --no-incremental`: 오류 0, 경고 8. 8개 모두 `Models/Conversion/AnthropicToOpenAiStream.cs`(CS8604·CS8602 7개)와 `Program.cs` 235줄(CA1416 1개)이며, 지난 차수와 V01_01에서 센 기존 경고 8개와 같은 파일·같은 수다(`Program.cs`의 해당 호출은 HEAD에도 234줄에 있고, 이번 변경의 `using` 한 줄로 번호만 밀렸다). `Telemetry/` 새 파일과 이번에 고친 파일에서 난 경고는 없다.</li>
+    <li>실행: `dotnet test`(전체, 빌드 직후 `--no-build`): 319건 중 통과 318, 실패 0, 건너뜀 1(R01-A15의 `UsageTelemetryLiveTests`), 3분 39초. 지난 차수의 314건(통과 313)보다 5건 늘었다(`NoUsage_DoesNotArrive` 넷째 행, `MergeAnthropicStream_NullValueKeepsEarlier`, `MergeAnthropicStream_NoUsageObjectStaysNull`, `Observe_EndDetection`의 새 행 등. 늘어난 건수 5는 개수 차이로만 센 것이고 행별 대조는 하지 않았다). 표의 필터(`RequestUsageTests|UsageTelemetryTests`)를 따로 돌리지는 않았고 전체 실행으로 대신했다.</li>
+    <li>실행(3차): `dotnet test tests/Biz.Bizadm.ModelRouter.Tests --filter "FullyQualifiedName~RequestUsageTests|FullyQualifiedName~UsageTelemetryTests" --logger "console;verbosity=detailed"`: 117건 중 통과 117, 실패 0, 건너뜀 0, 3분 41초(3.6781분). 측정 출력: A3 2.010초, A12 무응답 모드 마지막 0개 단언 8.81초·기록 확인 10.8초, A14 20개 응답 최대 0.001초, A26 켠 서버 5.015초·끈 서버 0.000초·차이 5.014초. 3차에서 바뀐 것은 테스트 `ExportFailure_IsLogged` 무응답 모드의 0개 확인 구간뿐이고 제품 코드는 바뀌지 않았다.</li>
+  </ul>
+</details>
+
+<h2>확인하지 못한 것</h2>
+<ul>
+  <li>OpenTelemetry·Protobuf 패키지의 취약점 조회는 이번 검증에서도 다시 하지 않았다.</li>
+  <li>전송이 꺼진 서버에서 컨트롤러가 본문을 다시 파싱하지 않는다는 것(`D01_07`)은 코드를 읽어서만 확인했다. 수용 기준이 없어 테스트가 없다.</li>
+</ul>
+
+<h2>환경과 남긴 것</h2>
+<details>
+  <summary>확인한 환경, 끝난 뒤의 상태</summary>
+  <ul>
+    <li>로컬 Windows, .NET 10(`net10.0`), MSTest. `src`와 `tests` 코드는 고치지 않았다.</li>
+    <li>빌드 산출물(`bin`, `obj`)이 갱신됐다. 로그와 결과 파일은 스크래치 폴더에만 두었다.</li>
+    <li>ClaudeTokenUsage 서버: 지난 차수의 서버 폴더로 에이전트가 띄우려던 시도는 자격 증명 항목이 없어 실패해 끝났고 프로세스가 남지 않았다. 이후 R01-A15는 사용자가 직접 띄운 서버(포트 5080, 새 설정 폴더)로 확인했다. 에이전트는 그 서버를 켜거나 끄지 않았고 자격 증명을 만들지 않았다. ClaudeTokenUsage 저장소의 추적 파일과 빌드 출력은 만들지도 고치지도 않았다.</li>
+    <li>문서 맞춤: 스펙 R01(`R01-R1`을 결함에서 반영으로, `R01-A2`·`R01-A15`의 최신 검증, `R01-R12` 반영, "지금 동작" 첫 줄, 번호 대장), 계약 C01(`C01-E2`의 "바뀔 것" 줄을 불변 조건 셋째 줄에 합침, `C01-I2` 반영, 코드 칸), 결정 D01_06의 "코드" 절, 태스크 T01_02 상태 "끝남".</li>
+    <li>실제 서버 확인 뒤 상태: 사용자가 직접 띄운 ClaudeTokenUsage 서버(포트 5080)는 이 에이전트가 켜거나 끄지 않았다. 서버를 끄고 그 서버가 만든 OS 자격 증명 항목을 지우는 것은 사용자 몫이다.</li>
+  </ul>
+</details>
+
+<h2>앞 차수</h2>
+<ul>
+  <li>1차(2026-11-27): 25 통과, 미달 0, 미확인 1(R01-A15, `CLAUDE_TOKEN_USAGE_URL`이 없어 건너뜀). 전체 실행 314건 중 통과 313, 건너뜀 1, 3분 38초. 정해야 할 것 3건(A15 처리, null 합치기 규칙의 계약 반영, 태스크 단계 5·6 글자와 구현의 차이)이 남았다. 2차에서 달라진 것: 사용량 객체가 오지 않은 Anthropic 스트림은 기록하지 않게 되어 A2에 넷째 행이 생겼고(`D01_02`), null 합치기 규칙이 계약 본문에 합쳐졌으며(`D01_06`), 컨트롤러가 켜졌을 때만 사용자 값을 읽게 되었고(`D01_07`), 태스크 단계 6의 글자가 구현에 맞춰 고쳐졌다. R01-A15는 사용자가 직접 띄운 실제 ClaudeTokenUsage 서버로 확인해 통과했다(2차 후반).</li>
+  <li>2차(2026-11-27): 26 통과, 미달 0, 미확인 0. 전체 실행 319건 중 통과 318, 건너뜀 1, 3분 39초. R01-A12 무응답 모드는 9초까지 기록 없음, 10.1초에 기록 1개(테스트는 0개를 약 8.1초까지만 확인했다).</li>
+  <li>3차(2026-11-27): 구현 후 검토 3회차 지적 1(R01-A12 9초 직전 확인) 재검증, 지적 3 문장 수정. 필터 실행 117건 모두 통과, R01-A12 마지막 0개 단언 8.81초·기록 확인 10.8초. 다른 기준은 2차 판정 유지.</li>
+</ul>
+
+</body>
+</html>

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry;
+using Biz.Bizadm.ModelRouter.Server.Telemetry;
 
 namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Anthropic
 {
@@ -34,20 +35,25 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Anthropic
             _countTokensUri = new Uri($"{endpoint}/{CountTokensPath}");
         }
 
-        public Task<HttpResponseMessage> ForwardMessagesAsync(
+        public async Task<HttpResponseMessage> ForwardMessagesAsync(
             byte[] body,
             string? contentType,
             string? anthropicVersion,
             string? anthropicBeta,
             string upstreamModel,
-            CancellationToken cancellationToken)
-            => PostAsync(
+            CancellationToken cancellationToken,
+            UsageCapture? usage = null)
+        {
+            HttpResponseMessage response = await PostAsync(
                 _messagesUri,
                 RewriteModel(body, upstreamModel, applyEffort: true),
                 contentType,
                 anthropicVersion,
                 anthropicBeta,
                 cancellationToken);
+
+            return usage?.Observe(response, UpstreamFormat.AnthropicMessages) ?? response;
+        }
 
         /// <summary>count_tokens는 접미사를 떼기만 하고 effort는 넣지 않는다(설계 D8).</summary>
         public Task<HttpResponseMessage> ForwardCountTokensAsync(
