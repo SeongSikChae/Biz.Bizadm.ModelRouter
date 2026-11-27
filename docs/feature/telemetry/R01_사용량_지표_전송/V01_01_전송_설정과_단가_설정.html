@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>V01_01 전송 설정과 단가 설정</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; color: #1f2933; line-height: 1.6; }
+  h1 { font-size: 22px; margin-bottom: 12px; }
+  h2 { font-size: 16px; margin-top: 32px; border-bottom: 1px solid #d9dee4; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #d9dee4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3f5f7; white-space: nowrap; }
+  .pass { color: #0b7a3b; font-weight: 600; white-space: nowrap; }
+  .fail { color: #b42318; font-weight: 600; white-space: nowrap; }
+  .skip { color: #8a6100; font-weight: 600; white-space: nowrap; }
+  .summary { border: 1px solid #d9dee4; border-left: 6px solid #0b7a3b; background: #f7faf8; padding: 12px 16px; margin: 12px 0 20px; }
+  .summary.bad { border-left-color: #b42318; background: #fdf6f5; }
+  .summary.warn { border-left-color: #8a6100; background: #fdfaf2; }
+  .summary p { margin: 4px 0; }
+  .counts span { display: inline-block; margin-right: 16px; }
+  .meta { width: auto; font-size: 13px; color: #52606d; }
+  .meta th, .meta td { border: none; padding: 2px 12px 2px 0; background: none; }
+  details { border: 1px solid #d9dee4; border-radius: 4px; margin: 8px 0; padding: 0 12px; }
+  details[open] { padding-bottom: 8px; }
+  summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
+  summary b { margin-right: 8px; }
+  details p, details li { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>V01_01 전송 설정과 단가 설정</h1>
+
+<div class="summary">
+  <p><strong>수용 기준 네 개가 모두 통과했다. 설정 검증이 잘못된 전송 주소, 경로가 든 주소, 1초 미만 주기, 음수 단가를 막는다.</strong></p>
+  <p class="counts"><span class="pass">통과 4</span><span class="fail">미달 0</span><span class="skip">미확인 0</span></p>
+  <p>정해야 할 것: 없음</p>
+</div>
+
+<table class="meta">
+  <tr><th>태스크</th><td>T01_01</td></tr>
+  <tr><th>확인한 날짜</th><td>2026-11-27</td></tr>
+  <tr><th>확인한 커밋</th><td>0c1a8c3 + 작업 트리</td></tr>
+  <tr><th>차수</th><td>1</td></tr>
+</table>
+
+<h2>판정</h2>
+<table>
+  <tr><th>ID</th><th>기준</th><th>결과</th><th>근거</th></tr>
+  <tr><td>R01-A17</td><td>전송 주소가 http·https 절대 URI가 아니면 기동하지 않고 오류 문구가 그 항목을 가리킨다</td><td class="pass">통과</td><td>`ftp://host`, `host:4318`, `not a uri` 셋이 모두 `Telemetry.Endpoint`가 든 예외를 던졌고, `http://127.0.0.1:4318`과 `https://host/`는 예외 없이 읽혔다(5건 통과).</td></tr>
+  <tr><td>R01-A18</td><td>단가가 음수이면 기동하지 않고 오류 문구가 그 모델과 항목을 가리킨다</td><td class="pass">통과</td><td>모델 `m1`의 `CacheRead: -0.1`이 `m1`과 `Pricing.CacheRead`가 든 예외를 던졌고, 다섯 필드가 모두 0이면 예외가 없었다(2건 통과).</td></tr>
+  <tr><td>R01-A23</td><td>내보내기 주기가 1초보다 작으면 기동하지 않고 오류 문구가 그 항목을 가리킨다</td><td class="pass">통과</td><td>0과 -5가 `Telemetry.ExportIntervalSeconds`가 든 예외를 던졌고, 1은 예외가 없었다. 전송 주소가 없어도 0은 예외였다(4건 통과).</td></tr>
+  <tr><td>R01-A24</td><td>전송 주소에 경로가 있으면 기동하지 않고 오류 문구가 그 항목과 경로 없이 쓰라는 것을 알린다</td><td class="pass">통과</td><td>`http://host:4318/v1/metrics`와 `http://host/otel` 모두 예외 메시지에 `Telemetry.Endpoint`, `must not include a path`, `/v1/metrics`가 있었다(2건 통과).</td></tr>
+</table>
+
+<h2>정해야 할 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>자세히</h2>
+<details>
+  <summary><b>R01-A17</b> 전송 주소 형식</summary>
+  <p>`TelemetryConfigurationTests#Validate_EndpointNotHttpAbsoluteUri_Throws`가 표의 입력 셋(`ftp://host`, `host:4318`, `not a uri`)을 `DataRow`로 넣고 `ProviderSupportTests.DeserializeConfiguration`(역직렬화 뒤 `ConfigurationValidator.Validate`)을 거쳐 `Assert.ThrowsExactly&lt;Exception&gt;`와 메시지의 `Telemetry.Endpoint`를 확인한다. 테스트 코드를 읽어 표의 입력값·기대 결과와 맞는 것을 대조했다. 예외가 없어야 하는 두 값은 `Validate_EndpointHttpAbsoluteUri_Passes`가 확인한다.</p>
+</details>
+<details>
+  <summary><b>R01-A18</b> 음수 단가</summary>
+  <p>`Validate_NegativePricing_Throws`가 모델 `m1`의 `Pricing.CacheRead: -0.1`을 넣고 메시지에 `m1`과 `Pricing.CacheRead`가 있는지 확인한다. 모든 필드가 0인 경우는 `Validate_ZeroPricing_Passes`가 확인한다. 표와 같다.</p>
+</details>
+<details>
+  <summary><b>R01-A23</b> 내보내기 주기</summary>
+  <p>`Validate_ExportIntervalBelowOne_Throws`가 0과 -5를 넣고 메시지의 `Telemetry.ExportIntervalSeconds`를 확인한다. 1은 `Validate_ExportIntervalOne_Passes`, 전송 주소가 없는 경우는 `Validate_ExportIntervalBelowOneWithoutEndpoint_Throws`가 확인한다. 표와 같다.</p>
+</details>
+<details>
+  <summary><b>R01-A24</b> 경로가 든 전송 주소</summary>
+  <p>`Validate_EndpointWithPath_Throws`가 `http://host:4318/v1/metrics`, `http://host/otel`을 넣고 메시지에 `Telemetry.Endpoint`, `must not include a path`, `/v1/metrics`가 모두 있는지 확인한다. 표와 같다.</p>
+</details>
+<details>
+  <summary><b>태스크 단계 확인</b> 빌드, 기존 테스트, 새 테스트</summary>
+  <ul>
+    <li>`dotnet build --no-incremental`: 오류 0, 경고 8. 8개 모두 `Models/Conversion/AnthropicToOpenAiStream.cs`(CS8604·CS8602 7개)와 `Program.cs`(CA1416 1개)에서 나며, `Configuration.cs`와 새 테스트 파일에서 난 경고는 없다. 이번에 건드리지 않은 파일의 기존 경고라 새 경고는 없다. 단계 1의 "경고 없이"는 기존 경고 때문에 문구대로는 맞지 않았다(구현 전 상태와는 `git stash` 없이 출처 파일 이름으로만 대조했다).</li>
+    <li>`dotnet test --no-build`: 전체 201건, 통과 201, 실패 0, 건너뜀 0.</li>
+    <li>`dotnet test --no-build --filter FullyQualifiedName~TelemetryConfigurationTests`: 17건 통과, 실패 0. 설정 파일 다시 쓰기 왕복, 생략한 값 유지, 생략한 주기 기본값 60, 단가 누락 필드 0 읽기도 통과했다.</li>
+  </ul>
+</details>
+
+<h2>확인하지 못한 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>환경과 남긴 것</h2>
+<details>
+  <summary>확인한 환경, 끝난 뒤의 상태</summary>
+  <ul>
+    <li>로컬 Windows, .NET 10(`net10.0`), MSTest. 코드와 테스트는 고치지 않았다.</li>
+    <li>빌드 산출물(`bin`, `obj`)만 갱신됐다.</li>
+  </ul>
+</details>
+
+</body>
+</html>

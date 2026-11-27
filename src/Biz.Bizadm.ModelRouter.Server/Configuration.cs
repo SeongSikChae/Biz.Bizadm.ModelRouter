@@ -49,6 +49,11 @@ namespace Biz.Bizadm.ModelRouter.Server
         /// </summary>
         public Dictionary<string, ModelReasoningOptions>? ReasoningByModel { get; set; }
 
+        /// <summary>
+        /// 사용량 지표 전송 설정. 객체가 없거나 Endpoint가 없으면 지표를 보내지 않는다.
+        /// </summary>
+        public TelemetryConfiguration? Telemetry { get; set; }
+
         public void Validate()
         {
             if (Ssl is not null)
@@ -76,6 +81,87 @@ namespace Biz.Bizadm.ModelRouter.Server
             if (Kms is null)
                 throw new Exception("config field 'Kms' must be provided");
             ConfigurationValidator.Validate(Kms);
+
+            Telemetry?.Validate();
+        }
+
+        public sealed class TelemetryConfiguration
+        {
+            /// <summary>생략 시 내보내기 주기(초).</summary>
+            public const int DefaultExportIntervalSeconds = 60;
+
+            /// <summary>받는 서버의 주소. http 또는 https 절대 URI이며 경로 없이 쓴다. 시스템이 /v1/metrics를 붙여 보낸다.</summary>
+            public string? Endpoint { get; set; }
+
+            /// <summary>내보내기 주기(초). 1 이상. 생략하면 60.</summary>
+            public int? ExportIntervalSeconds { get; set; }
+
+            /// <summary>
+            /// 생략한 주기의 기본값을 돌려준다. 공개 get 전용 속성으로 두면 설정 파일 다시 쓰기 때
+            /// 파일에 들어가 다음 기동에서 읽지 못하므로, 기존 Resolve* 메서드와 같은 방식으로 둔다.
+            /// </summary>
+            public int ResolveExportInterval()
+                => ExportIntervalSeconds ?? DefaultExportIntervalSeconds;
+
+            public void Validate()
+            {
+                if (ExportIntervalSeconds is < 1)
+                    throw new Exception($"config field 'Telemetry.ExportIntervalSeconds' must be 1 or greater: {ExportIntervalSeconds}");
+
+                if (string.IsNullOrWhiteSpace(Endpoint))
+                    return;
+
+                if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out Uri? uri)
+                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    throw new Exception($"config field 'Telemetry.Endpoint' must be an absolute http(s) URI: {Endpoint}");
+
+                if (uri.AbsolutePath != "/")
+                    throw new Exception($"config field 'Telemetry.Endpoint' must not include a path; the system appends /v1/metrics: {Endpoint}");
+            }
+        }
+
+        public sealed class PricingConfiguration
+        {
+            /// <summary>입력 토큰 100만 개당 USD.</summary>
+            public decimal? Input { get; set; }
+
+            /// <summary>출력 토큰 100만 개당 USD.</summary>
+            public decimal? Output { get; set; }
+
+            /// <summary>캐시 읽기 토큰 100만 개당 USD.</summary>
+            public decimal? CacheRead { get; set; }
+
+            /// <summary>5분 보관 캐시 생성 토큰 100만 개당 USD.</summary>
+            public decimal? CacheCreation5m { get; set; }
+
+            /// <summary>1시간 보관 캐시 생성 토큰 100만 개당 USD.</summary>
+            public decimal? CacheCreation1h { get; set; }
+
+            // 값이 없는 필드는 0으로 읽는다. 속성이 아닌 메서드로 두어 설정 파일 다시 쓰기에 들어가지 않게 한다.
+            public decimal InputOrZero() => Input ?? 0m;
+
+            public decimal OutputOrZero() => Output ?? 0m;
+
+            public decimal CacheReadOrZero() => CacheRead ?? 0m;
+
+            public decimal CacheCreation5mOrZero() => CacheCreation5m ?? 0m;
+
+            public decimal CacheCreation1hOrZero() => CacheCreation1h ?? 0m;
+
+            public void Validate(string modelName)
+            {
+                ValidateField(modelName, nameof(Input), Input);
+                ValidateField(modelName, nameof(Output), Output);
+                ValidateField(modelName, nameof(CacheRead), CacheRead);
+                ValidateField(modelName, nameof(CacheCreation5m), CacheCreation5m);
+                ValidateField(modelName, nameof(CacheCreation1h), CacheCreation1h);
+            }
+
+            private static void ValidateField(string modelName, string fieldName, decimal? value)
+            {
+                if (value is < 0m)
+                    throw new Exception($"model '{modelName}' field 'Pricing.{fieldName}' must be 0 or greater: {value}");
+            }
         }
 
         public sealed class SslConfiguration
@@ -128,6 +214,7 @@ namespace Biz.Bizadm.ModelRouter.Server
                     if (AzureFoundryChatClient.TrySplitModelEffortSuffix(model.Name, out _, out _))
                         throw new Exception($"model name '{model.Name}' must not end with an effort suffix (-none, -low, -medium, -high, -xhigh, -max)");
                     ResolveApi(model);
+                    model.Pricing?.Validate(model.Name);
                 }
             }
 
@@ -154,6 +241,9 @@ namespace Biz.Bizadm.ModelRouter.Server
 
             /// <summary>AzureFoundry에서만 선택. 생략 시 Type 기본값.</summary>
             public ApiProtocol? Api { get; set; }
+
+            /// <summary>모델 단가(100만 토큰당 USD). 없으면 단가가 없는 모델이다.</summary>
+            public PricingConfiguration? Pricing { get; set; }
 
             public string ResolveUpstreamModel()
                 => string.IsNullOrWhiteSpace(UpstreamModel) ? Name : UpstreamModel;
