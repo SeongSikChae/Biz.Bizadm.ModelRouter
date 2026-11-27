@@ -26,6 +26,15 @@ Providers:
     Key: "replace-with-anthropic-api-key" # x-api-key
     Models:
       - Name: claude-sonnet-5-5
+        # 선택: 모델 단가 (사용량 지표의 비용 계산용). 단위는 100만 토큰당 USD, 0 이상
+        # 아래 값은 예시이므로 공급자 가격표의 값으로 바꾸세요
+        # 값이 없는 필드는 0으로 보고, Pricing이 없는 모델은 비용 지표를 보내지 않음 (토큰 지표는 보냄)
+        Pricing:
+          Input: 3 # 입력 토큰 (캐시와 무관한 입력)
+          Output: 15 # 출력 토큰
+          CacheRead: 0.3 # 캐시 읽기 토큰
+          CacheCreation5m: 3.75 # 5분 보관 캐시 생성 토큰
+          CacheCreation1h: 6 # 1시간 보관 캐시 생성 토큰
       - Name: claude-haiku-5-5 # Claude Code 보조 작업용 소형 모델도 등록
 # OpenAI 사용 예시:
 #   openai:
@@ -59,3 +68,9 @@ ReasoningByModel:
     Effort: "medium"
     ChatToolsMode: BridgeToResponses
     SupportsNone: false
+
+# 선택: 사용량 지표 전송 (Biz.Bizadm.ClaudeTokenUsage로 OTLP/HTTP 전송)
+# Telemetry 섹션을 지우거나 Endpoint를 비우면 지표를 보내지 않습니다.
+Telemetry:
+  Endpoint: "http://127.0.0.1:5080" # 받는 서버 주소로 바꾸세요. http(s) 절대 URI, 경로 없이 (시스템이 /v1/metrics를 붙임)
+  ExportIntervalSeconds: 60 # 내보내기 주기(초). 1 이상, 생략 시 60

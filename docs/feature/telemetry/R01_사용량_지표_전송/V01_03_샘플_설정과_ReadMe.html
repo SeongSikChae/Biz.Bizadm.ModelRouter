@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>V01_03 샘플 설정과 ReadMe</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; color: #1f2933; line-height: 1.6; }
+  h1 { font-size: 22px; margin-bottom: 12px; }
+  h2 { font-size: 16px; margin-top: 32px; border-bottom: 1px solid #d9dee4; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #d9dee4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3f5f7; white-space: nowrap; }
+  .pass { color: #0b7a3b; font-weight: 600; white-space: nowrap; }
+  .fail { color: #b42318; font-weight: 600; white-space: nowrap; }
+  .skip { color: #8a6100; font-weight: 600; white-space: nowrap; }
+  .summary { border: 1px solid #d9dee4; border-left: 6px solid #0b7a3b; background: #f7faf8; padding: 12px 16px; margin: 12px 0 20px; }
+  .summary.bad { border-left-color: #b42318; background: #fdf6f5; }
+  .summary.warn { border-left-color: #8a6100; background: #fdfaf2; }
+  .summary p { margin: 4px 0; }
+  .counts span { display: inline-block; margin-right: 16px; }
+  .meta { width: auto; font-size: 13px; color: #52606d; }
+  .meta th, .meta td { border: none; padding: 2px 12px 2px 0; background: none; }
+  details { border: 1px solid #d9dee4; border-radius: 4px; margin: 8px 0; padding: 0 12px; }
+  details[open] { padding-bottom: 8px; }
+  summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
+  summary b { margin-right: 8px; }
+  details p, details li { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>V01_03 샘플 설정과 ReadMe</h1>
+
+<div class="summary">
+  <p><strong>수용 기준 하나가 통과했다. 샘플 설정에 전송 주소와 단가 예가 들어 있고 테스트로 읽히며, ReadMe에 항목의 뜻·단위, 받는 쪽에서 보이는 모양, 추정값과 반영하지 않는 요금 넷이 적혀 있다.</strong></p>
+  <p class="counts"><span class="pass">통과 1</span><span class="fail">미달 0</span><span class="skip">미확인 0</span></p>
+  <p>정해야 할 것: 없음</p>
+</div>
+
+<table class="meta">
+  <tr><th>태스크</th><td>T01_03</td></tr>
+  <tr><th>확인한 날짜</th><td>2026-11-27</td></tr>
+  <tr><th>확인한 커밋</th><td>76d9002 + 작업 트리(`Configuration.sample.yml`, `ReadMe.md`, `ProviderSupportTests.cs`)</td></tr>
+  <tr><th>차수</th><td>2</td></tr>
+</table>
+
+<h2>판정</h2>
+<table>
+  <tr><th>ID</th><th>기준</th><th>결과</th><th>근거</th></tr>
+  <tr><td>R01-A19</td><td>샘플 설정에 전송 주소와 단가 예가 있고, ReadMe에 각 항목의 뜻·단위, ClaudeTokenUsage 쪽에서 보이는 모양, 비용이 추정값이라는 것과 반영하지 않는 요금이 적혀 있다</td><td class="pass">통과</td><td>단위 테스트 행: `ProviderSupportTests` 30건 통과(실패 0), 새 단언 두 개가 `SampleConfiguration_DeserializesAndValidates`에 있다. 실행 행: 여덟 검색어가 모두 나왔고(13줄), 나온 줄에서 기대 결과의 항목을 모두 찾았다. 2차: 두 행을 다시 실행해 같은 결과를 얻었고, 고친 ReadMe 두 문장(161행·327행)이 코드와 맞는 것을 확인했다.</td></tr>
+</table>
+
+<h2>정해야 할 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>자세히</h2>
+<details>
+  <summary><b>R01-A19</b> 단위 테스트 행</summary>
+  <p>`dotnet test tests/Biz.Bizadm.ModelRouter.Tests --filter FullyQualifiedName~ProviderSupportTests`(표의 명령에 프로젝트 경로만 더함): 끝 코드 0, 전체 30, 통과 30, 실패 0, 건너뜀 0.</p>
+  <p>`SampleConfiguration_DeserializesAndValidates`에 `Assert.IsFalse(string.IsNullOrWhiteSpace(configuration.Telemetry?.Endpoint), ...)`와 `anthropic` 공급자의 `claude-sonnet-5-5`를 `Single`로 찾아 `Assert.IsNotNull(sonnet.Pricing, ...)`하는 단언이 더해진 것을 코드에서 읽었다. 이 테스트가 통과했으므로 샘플 설정에서 `Telemetry.Endpoint`(`http://127.0.0.1:5080`)와 `claude-sonnet-5-5`의 `Pricing`(다섯 필드)이 읽힌다.</p>
+</details>
+<details>
+  <summary><b>R01-A19</b> 실행 행(ReadMe 검색과 읽기)</summary>
+  <p>`Select-String -Path ReadMe.md -Pattern 'Telemetry.Endpoint','Telemetry.ExportIntervalSeconds','Pricing.CacheCreation1h','claude_code.token.usage','user.id','cacheCreation','추정값','긴 문맥'`: 13줄(101·102·149·150·158·159·284·310·314·315·321·323·331행)이 나왔고 여덟 검색어가 모두 한 번 이상 나왔다. 나온 줄을 읽어 기대 결과의 항목을 하나씩 대조했다.</p>
+  <ul>
+    <li>주소 형식과 `/v1/metrics`: 158행 설정 표 `Telemetry.Endpoint`에 "http(s) 절대 URI를 경로 없이"와 "서버가 `/v1/metrics`를 붙여 보냄", 310행에 `POST {Endpoint}/v1/metrics`. 있음.</li>
+    <li>주기의 단위와 기본값: 159행 `Telemetry.ExportIntervalSeconds`에 "내보내기 주기(초). 1 이상, 기본값 `60`". 있음.</li>
+    <li>단가 단위: 150행 `Models[].Pricing.CacheCreation1h`에 "100만 개당 USD", 331행에 "100만 토큰당 단가". 같은 표의 `Models[].Pricing`(145행)에도 "100만 토큰당 USD". 있음.</li>
+    <li>사용자·모델·토큰 종류의 뜻: 321행 `user.id`(요청 본문의 `user` 또는 `metadata.user_id`, 없으면 원격 IP 주소), 323행 `type`(`input`·`output`·`cacheRead`·`cacheCreation`과 각 뜻). 모델은 검색어에 걸리지 않는 322행에서 읽었다(설정의 `Models[].Name`, effort 접미사와 `UpstreamModel`은 쓰지 않음). 있음.</li>
+    <li>추정값과 반영하지 않는 요금 넷: 331행에 "설정한 단가로 계산한 추정값", 긴 문맥 요금, 배치 할인, 빠른 모드·지역 지정 가산, 웹 검색 같은 요청 단위 요금. 있음.</li>
+  </ul>
+  <p>검색어가 기존 줄에도 걸린 것: `user.id`는 정규식의 `.`이 밑줄과도 맞아 기존 284행(`metadata.user_id`)에 걸렸고, `cacheCreation`은 대소문자를 무시해 `CacheCreation5m`·`CacheCreation1h` 줄(101·102·149·150행)에도 걸렸다. 두 검색어 모두 이번에 새로 쓴 321행·323행에서 확인했다.</p>
+</details>
+<details>
+  <summary><b>태스크 단계 확인</b> 샘플 설정, ReadMe 절, 계약·결정과의 대조</summary>
+  <ul>
+    <li>단계 1(샘플 설정): `Telemetry` 절에 `Endpoint: "http://127.0.0.1:5080"`(경로 없이, 시스템이 `/v1/metrics`를 붙인다는 주석), `ExportIntervalSeconds: 60`(1 이상, 생략 시 60 주석), 절을 지우거나 `Endpoint`를 비우면 보내지 않는다는 주석이 있다. `claude-sonnet-5-5`에 `Pricing` 다섯 필드, 단위 100만 토큰당 USD, 예시 값이므로 공급자 가격표로 바꾸라는 것, 없는 필드는 0, `Pricing`이 없으면 비용 지표를 보내지 않는다는 주석이 있다. "비우면"은 코드(`TelemetryServiceCollectionExtensions.cs`·`UsageCapture.cs`의 `IsNullOrWhiteSpace`)와 맞다.</li>
+    <li>단계 2(ReadMe): "설정" 절 YAML 예에 `Telemetry` 절과 `Pricing` 예, 설정 표에 태스크가 정한 아홉 이름의 줄이 그대로 있다. "사용량 지표 전송" 절(`###`)에 다섯 항목이 모두 있다. 받는 쪽(ClaudeTokenUsage, OTLP/HTTP, 두 지표 이름, 델타), 보이는 모양(사용자·모델·토큰 종류), 보내는/보내지 않는 요청(끝까지 받음은 upstream 쪽 기준, 사용량이 든 미완료 응답은 보냄, 끝 표시 전 끊김·오류로 끝남·사용량 없음·`/v1/messages/count_tokens`는 보내지 않음), 비용(추정값, 반영하지 않는 요금 넷, 캐시 생성 보관 시간별 단가), 실패와 종료(로그에 남고 클라이언트 응답에 영향 없음, 받는 서버가 5초 안에 응답하지 않으면 지표를 버리고 끝남).</li>
+    <li>계약·결정과의 대조: 전송 한 번 10초 제한과 protobuf 본문은 `C01-I2`, 종료 대기 5초는 `D01_04` 결정, 끝의 `/` 하나 허용은 `C01-I1`, 끝 표시 목록은 `C01-E2`, 보관 시간별 값이 없으면 5분 보관으로 보는 것은 `C01-E2`·`R01-A28`과 맞다. 어긋나는 문장은 찾지 못했다.</li>
+    <li>태스크에 없는 문장: `X-Forwarded-For` 같은 프록시 헤더를 보지 않는다는 설명과 전송 주소에 인증이 없다는 설명은 스펙 "범위 밖"의 두 줄과 맞다.</li>
+    <li>실제 주소·키·개인정보: 새로 더한 줄의 주소는 `127.0.0.1`뿐이고 키는 없다. 단가 값은 예시라고 적혀 있다.</li>
+    <li>2차, ReadMe 327행 끝 문장(`/v1/chat/completions`를 `Api`가 OpenAI인 모델로 Responses 우회 없이 그대로 보내는 스트림): 코드 읽기. `ChatCompletionsController.cs` 52~64줄에서 `route.Api`가 Anthropic이 아니면 `_registry.GetOpenAi(route).ForwardChatCompletionsAsync`로 가고, `ProviderClientRegistry.GetOpenAi`는 `Type: OpenAI`와 AzureFoundry+`Api` OpenAI 모두 `AzureFoundryChatClient`를 만든다(`Configuration.cs` 225~227줄: `Type: OpenAI`의 `Api`는 생략해도 OpenAI). `AzureFoundryChatClient.cs` 111~121·153~154·175~183줄의 우회하지 않는 경로는 `PostChatAndRewriteAsync`로 보내며, 그 전에 바꾸는 것은 `model`과 `reasoning_effort`뿐이다. `src`에서 `include_usage`를 켜는 곳은 Anthropic 입력 변환(`AnthropicToOpenAiRequest.cs` 82줄)뿐이고, 우회(`ForwardViaResponsesAsync`)는 그 값을 읽기만 한다. 스펙 "지금 동작" 75·78줄, `D01_02`의 새 결정 줄과 맞다. 어긋남 없음.</li>
+    <li>2차, ReadMe 161행(`Providers.&lt;이름&gt;.Endpoint`는 `/v1` 이전까지만 지정): 공급자 주소는 `/v1` 이후를 잘라 낸다(`AzureFoundryChatClient.cs` 59~68줄, `ProviderEndpoints.cs`). `Telemetry.Endpoint`는 경로가 있으면 기동 때 거부하므로(`Configuration.cs` 118~119줄) 주어를 공급자 주소로 한정한 것이 맞다. 어긋남 없음.</li>
+    <li>단계 3(테스트) 코드 모양: `ProviderModelConfiguration sonnet =configuration...` 줄에서 `=` 뒤 띄어쓰기가 빠져 있다. 동작에는 영향이 없어 판정에 넣지 않았다.</li>
+  </ul>
+</details>
+
+<h2>확인하지 못한 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>환경과 남긴 것</h2>
+<details>
+  <summary>확인한 환경, 끝난 뒤의 상태</summary>
+  <ul>
+    <li>로컬 Windows, .NET 10(`net10.0`), MSTest, PowerShell 7. 코드·테스트·ReadMe·샘플 설정은 고치지 않았다.</li>
+    <li>빌드 산출물(`bin`, `obj`)만 갱신됐다.</li>
+  </ul>
+</details>
+
+<h2>앞 차수</h2>
+<ul>
+  <li>1차(2026-11-27): 1 통과, 미달 0, 미확인 0. `ProviderSupportTests` 30건 통과. 실행 행의 검색 결과 줄 수를 15줄로 잘못 적었다(실제 13줄).</li>
+  <li>2차(2026-11-27): 구현 후 검토 4회차 지적 2·3(ReadMe 두 문장) 재확인, 지적 4 줄 수 수정. `ProviderSupportTests` 30건 통과(끝 코드 0), 검색 결과 13줄. 판정은 1차와 같다.</li>
+</ul>
+
+</body>
+</html>

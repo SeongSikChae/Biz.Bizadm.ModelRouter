@@ -346,6 +346,11 @@ public sealed class ProviderSupportTests
         Assert.AreEqual("anthropic", resolver.Resolve("claude-sonnet-5-5")!.ProviderName);
         foreach (string key in configuration.ReasoningByModel!.Keys)
             Assert.IsNotNull(resolver.FindExact(key), $"ReasoningByModel 키 '{key}'가 Models에 없습니다.");
+
+        Assert.IsFalse(string.IsNullOrWhiteSpace(configuration.Telemetry?.Endpoint), "샘플 설정에 Telemetry.Endpoint가 없습니다.");
+        ProviderModelConfiguration sonnet =configuration.Providers["anthropic"].Models!
+            .Single(model => model.Name == "claude-sonnet-5-5");
+        Assert.IsNotNull(sonnet.Pricing, "샘플 설정의 claude-sonnet-5-5에 Pricing이 없습니다.");
     }
 
     internal static Configuration DeserializeConfiguration(string yaml)

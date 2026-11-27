@@ -94,6 +94,12 @@ Providers:
     Key: replace-with-anthropic-api-key
     Models:
       - Name: claude-sonnet-5-5
+        Pricing:                         # 선택: 100만 토큰당 USD (예시 값, 공급자 가격표로 바꿈)
+          Input: 3
+          Output: 15
+          CacheRead: 0.3
+          CacheCreation5m: 3.75
+          CacheCreation1h: 6
   # openai:
   #   Type: OpenAI
   #   Endpoint: https://api.openai.com
@@ -112,6 +118,10 @@ ReasoningByModel:
     Effort: medium
     ChatToolsMode: BridgeToResponses
     SupportsNone: true
+
+Telemetry:                               # 선택: 지우면 사용량 지표를 보내지 않음
+  Endpoint: http://127.0.0.1:5080        # 경로 없이. /v1/metrics는 서버가 붙임
+  ExportIntervalSeconds: 60
 ```
 
 | 항목 | 필수 | 설명 |
@@ -132,14 +142,23 @@ ReasoningByModel:
 | `Models[].Name` | 예 | 클라이언트가 요청 `model`로 보내는 이름. 모든 공급자에서 고유(대소문자 무시), effort 접미사(`-high` 등)로 끝나면 안 됨 |
 | `Models[].UpstreamModel` | 아니오 | upstream에 보낼 실제 모델 ID/배포명. 생략 시 `Name`. 공급자 간 중복 허용 |
 | `Models[].Api` | 아니오 | AzureFoundry에서만 `OpenAI`(기본) 또는 `Anthropic`. 다른 Type은 Type과 같은 값만 허용 |
+| `Models[].Pricing` | 아니오 | 모델 단가 섹션 (100만 토큰당 USD). 사용량 지표의 비용 계산에 씀. 없으면 이 모델의 비용 지표를 보내지 않음(토큰 지표는 보냄) |
+| `Models[].Pricing.Input` | 아니오 | 입력 토큰(캐시와 무관한 입력) 100만 개당 USD. 0 이상, 생략 시 0 |
+| `Models[].Pricing.Output` | 아니오 | 출력 토큰 100만 개당 USD. 0 이상, 생략 시 0 |
+| `Models[].Pricing.CacheRead` | 아니오 | 캐시 읽기 토큰 100만 개당 USD. 0 이상, 생략 시 0 |
+| `Models[].Pricing.CacheCreation5m` | 아니오 | 5분 보관 캐시 생성 토큰 100만 개당 USD. 0 이상, 생략 시 0 |
+| `Models[].Pricing.CacheCreation1h` | 아니오 | 1시간 보관 캐시 생성 토큰 100만 개당 USD. 0 이상, 생략 시 0 |
 | `Kms` | 예 | 보안정보 암호화 설정 섹션 |
 | `Kms.DekFilePath` | 예 | KEK로 wrap된 DEK 파일 경로 (`ContentRootPath` 기준). 없으면 생성 |
 | `Kms.KekSalt` | 아니오 | KEK PBKDF2 salt (Base64). 생략 시 생성되어 저장 |
 | `Kms.KekIterations` | 아니오 | KEK PBKDF2 반복 횟수. 기본값 `600000` |
 | `Kms.CredentialStore` | 아니오 | `GCM_CREDENTIAL_STORE` 값 (예: Linux 헤드리스의 `gpg`) |
 | `ReasoningByModel` | 아니오 | 모델별 Effort / ChatToolsMode / SupportsNone |
+| `Telemetry` | 아니오 | 사용량 지표 전송 설정 섹션. 생략 시 지표를 보내지 않음 ([사용량 지표 전송](#사용량-지표-전송) 참고) |
+| `Telemetry.Endpoint` | 아니오 | 지표를 받는 서버 주소. http(s) 절대 URI를 경로 없이 적음(끝의 `/` 하나는 허용, 예: `http://127.0.0.1:5080`). 서버가 `/v1/metrics`를 붙여 보냄. 없으면 지표를 보내지 않음 |
+| `Telemetry.ExportIntervalSeconds` | 아니오 | 내보내기 주기(초). 1 이상, 기본값 `60` |
 
-`Endpoint`는 `/v1` 이전까지만 지정합니다. `/v1` 이후가 포함되어 있으면 서버가 제거한 뒤 경로를 붙입니다.
+`Providers.<이름>.Endpoint`는 `/v1` 이전까지만 지정합니다. `/v1` 이후가 포함되어 있으면 서버가 제거한 뒤 경로를 붙입니다.
 
 | Type / Api | 호출 경로 |
 | --- | --- |
@@ -285,6 +304,33 @@ Cursor `Show Context Usage` 표시는 전달된 토큰 `usage` 외에도 Cursor�
 Claude Code는 제목·요약 같은 보조 작업에 소형 모델을 따로 호출합니다. 그 모델을 `Models`에 등록하거나 `ANTHROPIC_DEFAULT_HAIKU_MODEL`을 등록된 이름으로 지정해야 404가 나지 않습니다. 클라이언트가 모델 이름으로 기능(context window, thinking 지원 등)을 판별하므로, 주로 쓰는 공급자에는 원래 모델 ID를 `Name`으로 두고 보조 공급자에만 별칭을 주는 것을 권장합니다.
 
 > **주의:** API 라우트 자체에는 인증이 없습니다. `Ssl.UseSsl`이 꺼져 있으면 HTTP로 수신하므로, 외부에 노출할 때는 TLS·인증을 제공하는 프록시/게이트웨이 뒤에 두거나 `Ssl.UseSsl: true`로 HTTPS를 켜세요.
+
+### 사용량 지표 전송
+
+`Telemetry.Endpoint`를 설정하면 요청이 쓴 토큰 수와 비용을 OpenTelemetry 지표로 Biz.Bizadm.ClaudeTokenUsage에 보냅니다. ClaudeTokenUsage가 OTLP/HTTP(`POST {Endpoint}/v1/metrics`, protobuf)로 받으며, 전송 주소에 대한 인증은 없습니다. 지표는 메모리에 모았다가 `Telemetry.ExportIntervalSeconds` 주기마다 보냅니다.
+
+| 지표 | 값 | 시간성 | 속성 |
+| --- | --- | --- | --- |
+| `claude_code.token.usage` | 토큰 수 | 델타 | `user.id`, `model`, `type` |
+| `claude_code.cost.usage` | 비용(USD). `Models[].Pricing`이 있는 모델만 | 델타 | `user.id`, `model` |
+
+ClaudeTokenUsage 화면에서는 다음 값으로 나뉘어 보입니다.
+
+| 속성 | 뜻 |
+| --- | --- |
+| `user.id` | 사용자. 요청 본문의 `user`(OpenAI 형식) 또는 `metadata.user_id`(Anthropic 형식), 없으면 연결의 원격 IP 주소(`X-Forwarded-For` 같은 프록시 헤더는 보지 않음) |
+| `model` | 모델. 요청이 라우팅된 설정의 `Models[].Name` (요청 `model`의 effort 접미사와 `UpstreamModel`은 쓰지 않음) |
+| `type` | 토큰 종류. `input`(캐시와 무관한 입력), `output`, `cacheRead`(캐시 읽기), `cacheCreation`(캐시 생성, 5분·1시간 보관의 합) |
+
+보내는 요청과 보내지 않는 요청:
+
+- upstream 응답을 끝까지 받았고 그 응답에 사용량이 들어 있는 요청만 보냅니다. 입력 경로(`/v1/chat/completions`, `/v1/responses`, `/v1/messages`)와 스트림 여부, 클라이언트가 `stream_options.include_usage`를 켰는지는 가리지 않습니다. 다만 `/v1/chat/completions` 요청을 `Api`가 OpenAI인 모델로 Responses 우회 없이 그대로 보내는 스트림은 클라이언트의 `stream_options.include_usage`가 그대로 upstream에 가므로, 켜지 않으면 upstream 응답에 사용량이 없어 보내지 않습니다(ModelRouter가 켜 주지 않습니다).
+- 끝까지 받았는지는 upstream 쪽에서 정하며 클라이언트가 받은 응답과는 상관없습니다. 그래서 사용량이 든 미완료 응답(`incomplete`)은 ModelRouter가 클라이언트에게 오류로 돌려줘도 보냅니다.
+- upstream이 끝 표시(Anthropic `message_stop`, OpenAI chat `data: [DONE]`, Responses `response.completed`·`response.incomplete`) 전에 끊긴 스트림, upstream이 오류로 끝낸 응답(오류 이벤트로 끝난 스트림, 본문 상태가 실패인 응답), 사용량이 없는 응답, `/v1/messages/count_tokens`는 보내지 않습니다.
+
+비용은 설정한 단가로 계산한 추정값이며 청구액과 다를 수 있습니다: 긴 문맥 요금(프롬프트 길이에 따라 달라지는 단가), 배치 할인, 빠른 모드·지역 지정 가산, 웹 검색 같은 요청 단위 요금은 반영하지 않습니다. 요청 하나의 비용은 단가 종류마다 토큰 수 × 100만 토큰당 단가 ÷ 1,000,000의 합이며, 캐시 생성은 5분 보관과 1시간 보관 단가를 따로 적용합니다(upstream이 보관 시간별 값을 주지 않으면 전부 5분 보관으로 봄). 공급자 가격이 바뀌면 설정의 단가를 직접 고쳐야 합니다.
+
+전송이 실패하면(연결 불가, 전송 한 번이 10초 안에 응답받지 못함, 2xx가 아닌 상태) 서버 로그에 남고, 클라이언트 응답에는 영향이 없습니다. 서버를 정상 종료하면 주기를 기다리지 않고 남은 지표를 보냅니다. 받는 서버가 5초 안에 응답하지 않으면 기다리지 않고 끝나며, 그 지표는 버립니다.
 
 ## 실행
 
