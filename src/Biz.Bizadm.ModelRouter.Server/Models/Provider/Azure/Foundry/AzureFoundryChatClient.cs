@@ -360,7 +360,9 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
 
             if (peek.RateLimitErrorBody is not null)
             {
-                RetryConditionHeaderValue? retryAfter = upstream.Headers.RetryAfter;
+                string[]? retryAfter = upstream.Headers.TryGetValues("Retry-After", out IEnumerable<string>? retryAfterValues)
+                    ? retryAfterValues.ToArray()
+                    : null;
                 upstream.Dispose();
                 _logger.LogWarning(
                     "Returning HTTP 429 for early Responses SSE rate-limit Model={Model}",
@@ -375,7 +377,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Models.Provider.Azure.Foundry
                 };
 
                 if (retryAfter is not null)
-                    rateLimitResponse.Headers.RetryAfter = retryAfter;
+                    rateLimitResponse.Headers.TryAddWithoutValidation("Retry-After", retryAfter);
 
                 return rateLimitResponse;
             }

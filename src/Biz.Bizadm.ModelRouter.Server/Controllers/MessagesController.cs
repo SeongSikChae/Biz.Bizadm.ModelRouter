@@ -61,7 +61,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                     route.UpstreamModel,
                     cancellationToken,
                     usage);
-                await UpstreamResponseWriter.CopyAsync(HttpContext, passThrough, cancellationToken, anthropicPassThrough: true);
+                await UpstreamResponseWriter.CopyAsync(HttpContext, passThrough, cancellationToken, route.Provider.Type == ProviderType.AzureFoundry, anthropicPassThrough: true);
                 return;
             }
 
@@ -84,7 +84,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 route.UpstreamModel,
                 usage);
 
-            await ConvertedResponseWriter.WriteAnthropicFromOpenAiAsync(HttpContext, upstream, model, cancellationToken);
+            await ConvertedResponseWriter.WriteAnthropicFromOpenAiAsync(HttpContext, upstream, model, route.Provider.Type == ProviderType.AzureFoundry, cancellationToken);
         }
 
         [AllowAnonymous]
@@ -114,7 +114,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                     Request.Headers["anthropic-beta"],
                     route.UpstreamModel,
                     cancellationToken);
-                await UpstreamResponseWriter.CopyAsync(HttpContext, passThrough, cancellationToken, anthropicPassThrough: true);
+                await UpstreamResponseWriter.CopyAsync(HttpContext, passThrough, cancellationToken, route.Provider.Type == ProviderType.AzureFoundry, anthropicPassThrough: true);
                 return;
             }
 

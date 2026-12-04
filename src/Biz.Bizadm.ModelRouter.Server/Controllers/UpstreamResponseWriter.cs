@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Http.Features;
 
 namespace Biz.Bizadm.ModelRouter.Server.Controllers
@@ -11,9 +12,10 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
             HttpContext context,
             HttpResponseMessage upstream,
             CancellationToken cancellationToken,
+            bool isAzureProvider,
             bool anthropicPassThrough = false)
         {
-            WriteHead(context, upstream, anthropicPassThrough);
+            WriteHead(context, upstream, anthropicPassThrough, isAzureProvider);
 
             if (upstream.Content.Headers.ContentType is not null)
                 context.Response.ContentType = upstream.Content.Headers.ContentType.ToString();
@@ -22,12 +24,15 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
         }
 
         /// <summary>버퍼링 해제, 상태 코드, 재시도·요청 식별 헤더를 설정한다. Content-Type과 본문은 호출자가 쓴다.</summary>
-        public static void WriteHead(HttpContext context, HttpResponseMessage upstream, bool anthropicPassThrough)
+        public static void WriteHead(HttpContext context, HttpResponseMessage upstream, bool anthropicPassThrough, bool isAzureProvider)
         {
             context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             context.Response.StatusCode = (int)upstream.StatusCode;
 
-            CopyHeader(context, upstream, "Retry-After");
+            if (isAzureProvider && upstream.StatusCode == HttpStatusCode.TooManyRequests)
+                context.Response.Headers["Retry-After"] = RateLimitRetryAfter.Resolve(upstream.Headers, DateTimeOffset.UtcNow);
+            else
+                CopyHeader(context, upstream, "Retry-After");
 
             if (!anthropicPassThrough)
                 return;

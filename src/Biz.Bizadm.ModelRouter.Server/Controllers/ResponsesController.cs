@@ -64,7 +64,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 route.UpstreamModel,
                 usage);
 
-            await UpstreamResponseWriter.CopyAsync(HttpContext, upstream, cancellationToken);
+            await UpstreamResponseWriter.CopyAsync(HttpContext, upstream, cancellationToken, route.Provider.Type == ProviderType.AzureFoundry);
         }
     }
 }

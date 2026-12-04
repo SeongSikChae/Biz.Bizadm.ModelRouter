@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>V01_01 Azure 429의 Retry-After 맞추기</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; color: #1f2933; line-height: 1.6; }
+  h1 { font-size: 22px; margin-bottom: 12px; }
+  h2 { font-size: 16px; margin-top: 32px; border-bottom: 1px solid #d9dee4; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #d9dee4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3f5f7; white-space: nowrap; }
+  .pass { color: #0b7a3b; font-weight: 600; white-space: nowrap; }
+  .fail { color: #b42318; font-weight: 600; white-space: nowrap; }
+  .skip { color: #8a6100; font-weight: 600; white-space: nowrap; }
+  .summary { border: 1px solid #d9dee4; border-left: 6px solid #0b7a3b; background: #f7faf8; padding: 12px 16px; margin: 12px 0 20px; }
+  .summary.bad { border-left-color: #b42318; background: #fdf6f5; }
+  .summary.warn { border-left-color: #8a6100; background: #fdfaf2; }
+  .summary p { margin: 4px 0; }
+  .counts span { display: inline-block; margin-right: 16px; }
+  .meta { width: auto; font-size: 13px; color: #52606d; }
+  .meta th, .meta td { border: none; padding: 2px 12px 2px 0; background: none; }
+  details { border: 1px solid #d9dee4; border-radius: 4px; margin: 8px 0; padding: 0 12px; }
+  details[open] { padding-bottom: 8px; }
+  summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
+  summary b { margin-right: 8px; }
+  details p, details li { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>V01_01 Azure 429의 Retry-After 맞추기</h1>
+
+<div class="summary">
+  <p><strong>수용 기준 7개가 모두 통과했다. 필터 실행 34건이 모두 통과했고 전체 회귀 실행도 실패 0이다. 미달과 미확인은 없다.</strong></p>
+  <p class="counts"><span class="pass">통과 7</span><span class="fail">미달 0</span><span class="skip">미확인 0</span></p>
+  <p>정해야 할 것: 없음</p>
+</div>
+
+<table class="meta">
+  <tr><th>태스크</th><td>T01_01</td></tr>
+  <tr><th>확인한 날짜</th><td>2026-12-04 (실행 시작 19:29)</td></tr>
+  <tr><th>확인한 커밋</th><td>754418d + 작업 트리(커밋되지 않은 변경 위에서 실행함)</td></tr>
+  <tr><th>차수</th><td>1</td></tr>
+</table>
+
+<p style="font-size:14px">근거 칸의 "실행"은 이번 차수에 실제로 돌린 명령의 결과, "코드 읽기"는 테스트 코드를 태스크 검증 방법 표와 대조해 읽은 것이다. 판정은 실행 결과로 하고, 코드 읽기는 테스트가 표의 경우와 기대 결과대로 판정하는지 보는 보조 확인이다.</p>
+
+<h2>판정</h2>
+<table>
+  <tr><th>ID</th><th>기준</th><th>결과</th><th>근거</th></tr>
+  <tr><td>R01-A1</td><td>Azure 공급자 경로 10개에서 upstream 429의 짧은 초 값(5) 또는 스트림 시작 전 한도 초과가 `Retry-After: 60` 하나로 나간다</td><td class="pass">통과</td><td>실행: `AzureRoutes_ShortSecondsRetryAfter_IsRaisedTo60` 10행 모두 통과. 코드 읽기: DataRow 10개가 표의 ①~⑩(경로, 모델, tools 여부, 스트림 여부)과 같고, 상태 429와 값 하나 `60`을 단언한다. ③·⑩은 200 SSE `response.failed` 한도 초과로 응답한다.</td></tr>
+  <tr><td>R01-A2</td><td>날짜 값 `Retry-After`가 60초보다 짧게 남았거나 지난 경우 `60`이 나간다</td><td class="pass">통과</td><td>실행: `AzureRoute_ShortDateRetryAfter_IsRaisedTo60` 2행(지금+20초, 지금-1시간) 통과. 코드 읽기: 경로 ① `/v1/chat/completions` `gpt-chat`, RFC 1123("R") 형식, 값 하나 `60` 단언.</td></tr>
+  <tr><td>R01-A3</td><td>60초 이상 값은 upstream 글자 그대로 나간다</td><td class="pass">통과</td><td>실행: `AzureRoute_LongRetryAfter_IsKept` 5행 통과. 코드 읽기: 경로 ①의 `60`·`120`·`99999999999999999999`·지금+1시간 날짜, 경로 ③의 `99999999999999999999`로 표와 같고, 응답 값이 upstream 값과 같은 글자인지 단언한다.</td></tr>
+  <tr><td>R01-A4</td><td>Azure가 아닌 공급자의 429는 `Retry-After: 5`가 그대로 나간다</td><td class="pass">통과</td><td>실행: `NonAzureRoutes_ShortRetryAfter_IsKept` 2행 통과. 코드 읽기: `/v1/messages` `claude-sonnet-5-5`(Anthropic), `/v1/chat/completions` `gpt-openai`(OpenAI)로 표와 같고 값 하나 `5` 단언.</td></tr>
+  <tr><td>R01-A5</td><td>Azure 공급자 경로 10개에서 upstream에 `Retry-After`가 없어도 `60`이 나간다</td><td class="pass">통과</td><td>실행: `AzureRoutes_MissingRetryAfter_Is60` 10행 통과. 코드 읽기: 경우가 R01-A1과 같은 10개이고, `Retry-After`를 보내지 않으며 ③·⑩은 헤더 없는 200 SSE 한도 초과다.</td></tr>
+  <tr><td>R01-A6</td><td>읽을 수 없는 `Retry-After`(`-5`, `1.5`, `soon`)는 `60`이 나간다</td><td class="pass">통과</td><td>실행: `AzureRoute_UnreadableRetryAfter_Is60` 3행 통과. 코드 읽기: `TryAddWithoutValidation`으로 넣은 세 값을 경로 ①로 보내 값 하나 `60`을 단언한다.</td></tr>
+  <tr><td>R01-A7</td><td>Azure가 아닌 공급자의 429에 `Retry-After`가 없으면 응답에도 없다</td><td class="pass">통과</td><td>실행: `NonAzureRoutes_MissingRetryAfter_StaysMissing` 2행 통과. 코드 읽기: R01-A4와 같은 두 경로, 상태 429와 `Retry-After` 없음을 단언한다.</td></tr>
+</table>
+
+<h2>정해야 할 것</h2>
+<ul>
+  <li>없음</li>
+</ul>
+
+<h2>자세히</h2>
+<details>
+  <summary><b>실행 명령과 결과</b> 필터 실행 (통과 34건)</summary>
+  <p>실행: `dotnet test Biz.Bizadm.ModelRouter.slnx --filter "FullyQualifiedName~RateLimitRetryAfterTests"`(경우별 결과는 `--logger "console;verbosity=detailed"`로 확인)</p>
+  <p>결과 줄: `통과!  - 실패:     0, 통과:    34, 건너뜀:     0, 전체:    34, 기간: 554 ms - Biz.Bizadm.ModelRouter.Tests.dll (net10.0)`</p>
+  <p>경우 수: R01-A1 10 + A2 2 + A3 5 + A4 2 + A5 10 + A6 3 + A7 2 = 34. 상세 로그의 행별 결과도 34행 모두 통과였다.</p>
+</details>
+<details>
+  <summary><b>태스크 표와 테스트 코드 대조</b></summary>
+  <p>코드 읽기: 7개 테스트 메서드의 이름과 DataRow 경우가 태스크 검증 방법 표와 모두 같다. 어긋난 곳은 없다. 가짜 upstream은 `HttpMessageHandler`이고 TestHost로 실제 라우팅을 거친다. 설정의 공급자와 모델(`foundry`의 `gpt-chat`·`gpt-bridge`(BridgeToResponses, Effort medium)·`foundry-claude`, `anthropic`, `openai`)도 태스크 단계 3과 같다.</p>
+</details>
+<details>
+  <summary><b>태스크 단계 확인</b> 전체 회귀 테스트</summary>
+  <ul>
+    <li>실행: `dotnet test Biz.Bizadm.ModelRouter.slnx`(전체, 빌드 포함)</li>
+    <li>결과 줄: `통과!  - 실패:     0, 통과:   352, 건너뜀:     1, 전체:   353, 기간: 3 m 39 s - Biz.Bizadm.ModelRouter.Tests.dll (net10.0)`</li>
+    <li>건너뜀 1건은 `ClaudeTokenUsage_StoresAndReturnsTotals`(실제 ClaudeTokenUsage 서버 주소 환경 변수가 없으면 건너뛰는 시험)이며 이 태스크와 관계없다.</li>
+  </ul>
+</details>
+
+<h2>확인하지 못한 것</h2>
+<ul>
+  <li>`dotnet build`의 경고 수는 따로 세지 않았다(테스트 실행의 빌드가 성공했음만 확인).</li>
+  <li>실제 Azure upstream으로는 보내지 않았다. 가짜 upstream으로만 확인했다.</li>
+</ul>
+
+<h2>환경과 남긴 것</h2>
+<details>
+  <summary>확인한 환경, 끝난 뒤의 상태</summary>
+  <ul>
+    <li>로컬 Windows, .NET 10(`net10.0`), MSTest. `src`와 `tests` 코드는 고치지 않았고 커밋하지 않았다.</li>
+    <li>빌드 산출물(`bin`, `obj`)이 갱신됐다.</li>
+  </ul>
+</details>
+
+</body>
+</html>

@@ -44,7 +44,7 @@ Anthropic | OpenAI 입력 ──(model 이름으로 라우팅)──> Anthropic 
 | `GET` | `/v1/models` | 설정의 `Models` 목록 (upstream 호출 없음) |
 | `GET` | `/v1/models/{model}` | 지정한 모델 조회 (`Name` 정확 일치, 없으면 404) |
 
-같은 프로토콜로 전달할 때는 성공·오류 상태 코드, Content-Type, 본문을 upstream 응답 그대로 전달합니다. 교차 변환할 때는 상태 코드를 유지하고 본문·오류·SSE를 입력 프로토콜 형식으로 바꿉니다. `Retry-After` 헤더는 항상 복사하고, Anthropic 통과 시 `request-id`, `anthropic-ratelimit-*`도 복사합니다. 모든 생성 엔드포인트는 스트리밍 응답을 지원합니다.
+같은 프로토콜로 전달할 때는 성공·오류 상태 코드, Content-Type, 본문을 upstream 응답 그대로 전달합니다. 교차 변환할 때는 상태 코드를 유지하고 본문·오류·SSE를 입력 프로토콜 형식으로 바꿉니다. `Retry-After` 헤더는 복사하되, Azure 공급자(`Type: AzureFoundry`)의 429 응답은 upstream `Retry-After`가 없거나 읽을 수 없거나 재시도 대기가 60초보다 짧으면 `60`으로 보내고 60초 이상이면 upstream 값을 복사합니다. Anthropic 통과 시 `request-id`, `anthropic-ratelimit-*`도 복사합니다. 모든 생성 엔드포인트는 스트리밍 응답을 지원합니다.
 
 라우터가 직접 만드는 오류:
 

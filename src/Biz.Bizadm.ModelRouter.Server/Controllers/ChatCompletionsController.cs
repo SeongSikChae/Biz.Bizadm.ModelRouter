@@ -63,7 +63,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 route.UpstreamModel,
                 usage);
 
-            await UpstreamResponseWriter.CopyAsync(HttpContext, upstream, cancellationToken);
+            await UpstreamResponseWriter.CopyAsync(HttpContext, upstream, cancellationToken, route.Provider.Type == ProviderType.AzureFoundry);
         }
 
         /// <summary>chat/completions → Anthropic messages 변환 경로 (설계 3.1).</summary>
@@ -102,7 +102,7 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
                 cancellationToken,
                 usage);
 
-            await ConvertedResponseWriter.WriteOpenAiFromAnthropicAsync(HttpContext, upstream, model, includeUsage, ids, cancellationToken);
+            await ConvertedResponseWriter.WriteOpenAiFromAnthropicAsync(HttpContext, upstream, model, includeUsage, ids, route.Provider.Type == ProviderType.AzureFoundry, cancellationToken);
         }
     }
 }

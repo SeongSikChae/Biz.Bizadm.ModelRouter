@@ -11,9 +11,10 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
             HttpContext context,
             HttpResponseMessage upstream,
             string fallbackModel,
+            bool isAzureProvider,
             CancellationToken cancellationToken)
         {
-            UpstreamResponseWriter.WriteHead(context, upstream, anthropicPassThrough: false);
+            UpstreamResponseWriter.WriteHead(context, upstream, anthropicPassThrough: false, isAzureProvider);
             HttpResponse response = context.Response;
 
             if (!upstream.IsSuccessStatusCode)
@@ -51,9 +52,10 @@ namespace Biz.Bizadm.ModelRouter.Server.Controllers
             string fallbackModel,
             bool includeUsage,
             AnthropicToolIdMapper ids,
+            bool isAzureProvider,
             CancellationToken cancellationToken)
         {
-            UpstreamResponseWriter.WriteHead(context, upstream, anthropicPassThrough: false);
+            UpstreamResponseWriter.WriteHead(context, upstream, anthropicPassThrough: false, isAzureProvider);
             HttpResponse response = context.Response;
 
             if (!upstream.IsSuccessStatusCode)
